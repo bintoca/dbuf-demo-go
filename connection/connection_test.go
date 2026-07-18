@@ -111,7 +111,6 @@ var RegNames = map[uint32]string{
 	dbp.Registry_host:                      "host",
 	dbp.Registry_reference:                 "reference",
 	dbp.Registry_header_store:              "transport_store",
-	dbp.Registry_operation:                 "operation",
 	dbp.Registry_body_length:               "body_length",
 	dbp.Registry_not_authenticated:         "not_authenticated",
 	dbp.Registry_identity:                  "identity",

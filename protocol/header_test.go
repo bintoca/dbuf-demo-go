@@ -193,26 +193,6 @@ func TestGetPathProperties(t *testing.T) {
 			t.Errorf("SubPath mismatch: %v", pp.SubPath)
 		}
 	})
-
-	t.Run("OperationParsing", func(t *testing.T) {
-		opData, _ := basic.EncodeSequence(basic.Registry(50).ToDbufSeq(), basic.Uint(1).ToDbufSeq())
-		a := basic.Array()
-		a.Slice = opData
-		tp := HeaderStoreProperties{
-			Headers: map[basic.DbufValString]basic.DbufVal{
-				basic.Registry(Registry_reference).ToDbufValString(): buildRef("localhost", nil, false),
-				basic.Registry(Registry_operation).ToDbufValString(): a,
-			},
-		}
-
-		pp, err := GetPathProperties(tp)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !pp.HasOperation || pp.OperationId.GetValue() != 50 || len(pp.OperationParams) != 1 {
-			t.Errorf("Operation properties mismatch: %+v", pp)
-		}
-	})
 }
 
 func TestGetAuthorityRef(t *testing.T) {

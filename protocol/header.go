@@ -237,9 +237,6 @@ func GetHeaderStoreProperties(headerStoreCache *HeaderStoreCache, header basic.D
 type PathProperties struct {
 	Authority       []basic.DbufVal
 	SubPath         []basic.DbufVal
-	HasOperation    bool
-	OperationId     basic.DbufVal
-	OperationParams []basic.DbufVal
 }
 
 func GetPathProperties(tp HeaderStoreProperties) (PathProperties, error) {
@@ -280,33 +277,6 @@ func GetPathProperties(tp HeaderStoreProperties) (PathProperties, error) {
 		}
 	} else {
 		return out, basic.DataError(refKey, basic.DataKeyMissing())
-	}
-	opKey := basic.Registry(Registry_operation)
-	if op, exists := tp.Headers[opKey.ToDbufValString()]; exists {
-		out.HasOperation = true
-		switch op.GetType() {
-		case basic.Parse_type_registry:
-			out.OperationId = op
-		case basic.Parse_type_array:
-			ds := basic.DecoderState{Data: op.Slice}
-			sv, err := ds.DecodeSequence()
-			if err != nil {
-				return out, basic.DataError(opKey, err)
-			}
-			if len(sv) < 1 {
-				return out, basic.DataError(opKey, basic.DataValueNotAccepted())
-			}
-			opId := sv[0]
-			switch opId.GetType() {
-			case basic.Parse_type_registry:
-				out.OperationId = opId
-			default:
-				return out, basic.DataError(opKey, basic.DataError(basic.Uint(0), basic.DataTypeNotAccepted()))
-			}
-			out.OperationParams = sv[1:]
-		default:
-			return out, basic.DataError(opKey, basic.DataTypeNotAccepted())
-		}
 	}
 	return out, nil
 }

@@ -30,9 +30,6 @@ func DeliverMessage(rr *RequestResponse, ctx context.Context, receiveMessage Rec
 }
 func RoutePaths(rr *RequestResponse, receiveMessage ReceiveMessageFunc, ctx context.Context) {
 	pp := rr.RequestPathProperties
-	if pp.HasOperation {
-		rr.ResponseError = basic.DataError(basic.Registry(Registry_header), basic.DataError(basic.Registry(Registry_operation), basic.DataKeyNotAccepted()))
-	}
 	if rr.ResponseError == nil {
 		if len(pp.SubPath) > 0 && pp.SubPath[0].GetType() == basic.Parse_type_registry {
 			switch pp.SubPath[0].GetValue() {

@@ -2,10 +2,9 @@ package protocol
 
 const (
 	Registry_reference         = 8
-	Registry_operation         = 9
-	Registry_authority_marker  = 10
-	Registry_host              = 11
-	Registry_header_store      = 12
+	Registry_authority_marker  = 9
+	Registry_host              = 10
+	Registry_header_store      = 11
 	Registry_identity          = 135
 	Registry_identity_key      = 136
 	Registry_identity_recovery = 137
