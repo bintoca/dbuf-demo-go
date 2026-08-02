@@ -63,6 +63,9 @@ func (b BadgerTransaction) Set(key, value []byte, ctx context.Context) error {
 	}
 	return b.tx.Set(key, value)
 }
+func (b BadgerTransaction) Delete(key []byte, ctx context.Context) error {
+	return b.tx.Delete(key)
+}
 func (b BadgerTransaction) Commit(ctx context.Context) error {
 	return b.tx.Commit()
 }

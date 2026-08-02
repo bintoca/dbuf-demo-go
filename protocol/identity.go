@@ -8,16 +8,17 @@ import (
 	"github.com/bintoca/dbuf-demo-go/basic"
 )
 
-type IdentityWrite struct {
+type IdentityWritePayload struct {
+	Identity         basic.Optional[basic.DbufVal]
 	IdentityKeyId    basic.Optional[basic.DbufVal]
 	IdentityKeyData  basic.Optional[basic.DbufVal]
 	IdentityRecovery basic.Optional[basic.DbufVal]
 }
 
-var identityProps = map[basic.DbufValString]struct{}{basic.Registry(Registry_identity_key).ToDbufValString(): {}}
+var identityProps = map[basic.DbufValString]struct{}{basic.Registry(Registry_identity_key).ToDbufValString(): {}, basic.Registry(Registry_identity_recovery).ToDbufValString(): {}, basic.Registry(Registry_identity).ToDbufValString(): {}}
 
-func ParseIdentityWrite(body basic.DbufVal) (IdentityWrite, error) {
-	out := IdentityWrite{}
+func ParseIdentityWrite(body basic.DbufVal) (IdentityWritePayload, error) {
+	out := IdentityWritePayload{}
 	switch body.GetType() {
 	case basic.Parse_type_map:
 		ds := basic.DecoderState{Data: body.Slice}
@@ -61,6 +62,10 @@ func ParseIdentityWrite(body basic.DbufVal) (IdentityWrite, error) {
 						} else {
 							return out, basic.DataError(basic.Registry(Registry_identity_key), basic.DataError(sv[0], basic.DataValueNotAccepted()))
 						}
+					case basic.Parse_type_registry:
+						if !ukk.Equal(basic.Registry(basic.Registry_nonexistent)) {
+							return out, basic.DataError(basic.Registry(Registry_identity_key), basic.DataValueNotAccepted())
+						}
 					default:
 						return out, basic.DataError(basic.Registry(Registry_identity_key), basic.DataError(sv[0], basic.DataTypeNotAccepted()))
 					}
@@ -70,6 +75,8 @@ func ParseIdentityWrite(body basic.DbufVal) (IdentityWrite, error) {
 				}
 			} else if v.Equal(basic.Registry(Registry_identity_recovery)) {
 				out.IdentityRecovery = basic.Optional[basic.DbufVal]{HasValue: true, Value: sv[i+1]}
+			} else if v.Equal(basic.Registry(Registry_identity)) {
+				out.Identity = basic.Optional[basic.DbufVal]{HasValue: true, Value: sv[i+1]}
 			} else {
 				return out, basic.DataError(v, basic.DataKeyNotAccepted())
 			}
@@ -79,7 +86,7 @@ func ParseIdentityWrite(body basic.DbufVal) (IdentityWrite, error) {
 	}
 	return out, nil
 }
-func CreateIdentity(rr *RequestResponse, ctx context.Context) error {
+func WriteIdentity(rr *RequestResponse, ctx context.Context) error {
 	body, err := GetSingleBody(rr.RequestReader, rr.RequestHeaderStoreProperties, SmallRequestBufferSize)
 	if err != nil {
 		rr.ResponseError = err
@@ -90,32 +97,46 @@ func CreateIdentity(rr *RequestResponse, ctx context.Context) error {
 		rr.ResponseError = basic.DataError(basic.Registry(Registry_body), err)
 		return nil
 	}
-	if !identityWrite.IdentityKeyId.HasValue {
-		rr.ResponseError = basic.DataError(basic.Registry(Registry_body), basic.DataError(basic.Registry(Registry_identity_key), basic.DataKeyMissing()))
-		return nil
-	}
-	b := make([]byte, 16)
-	_, err = rand.Read(b)
-	if err != nil {
-		return fmt.Errorf("Create identity id failed: %w", err)
-	}
-	id := basic.Bytes(b).ToDbufSeq()
-	identityKeyStorageKey, err := basic.EncodeSequence(basic.Registry(Registry_identity_key).ToDbufSeq(), id, identityWrite.IdentityKeyId.Value.ToDbufSeq())
-	if err != nil {
-		return fmt.Errorf("Encode identity key failed: %w", err)
-	}
-	identityKeyStorageValue, err := basic.EncodeFullSeq(identityWrite.IdentityKeyData.Value.ToDbufSeq())
-	if err != nil {
-		return fmt.Errorf("Encode identity key storage value failed: %w", err)
+	var id basic.DbufValSeq
+	if identityWrite.Identity.HasValue {
+		if !rr.RequestHeaderStoreProperties.CacheItem.IsAuthenticated || !rr.RequestHeaderStoreProperties.CacheItem.Identity().ToDbufSeq().Val.Equal(identityWrite.Identity.Value) {
+			rr.ResponseError = basic.DataError(basic.Registry(Registry_body), basic.DataError(basic.Registry(Registry_identity), basic.DataValueNotAccepted()))
+			return nil
+		}
+		id = identityWrite.Identity.Value.ToDbufSeq()
+	} else {
+		b := make([]byte, 16)
+		_, err = rand.Read(b)
+		if err != nil {
+			return fmt.Errorf("Create identity id failed: %w", err)
+		}
+		id = basic.Bytes(b).ToDbufSeq()
 	}
 	tx, err := rr.HeaderStoreCache.Storage.NewTransaction(rr.RequestPathProperties.Authority, true, ctx)
 	defer tx.Discard()
 	if err != nil {
 		return fmt.Errorf("New transaction failed: %w", err)
 	}
-	err = tx.Set(identityKeyStorageKey, identityKeyStorageValue, ctx)
-	if err != nil {
-		return fmt.Errorf("Set identity key failed: %w", err)
+	if identityWrite.IdentityKeyId.HasValue {
+		identityKeyStorageKey, err := basic.EncodeSequence(basic.Registry(Registry_identity_key).ToDbufSeq(), id, identityWrite.IdentityKeyId.Value.ToDbufSeq())
+		if err != nil {
+			return fmt.Errorf("Encode identity key failed: %w", err)
+		}
+		if identityWrite.IdentityKeyData.Value.Equal(basic.Registry(basic.Registry_nonexistent)) {
+			err = tx.Delete(identityKeyStorageKey, ctx)
+			if err != nil {
+				return fmt.Errorf("Delete identity key failed: %w", err)
+			}
+		} else {
+			identityKeyStorageValue, err := basic.EncodeFullSeq(identityWrite.IdentityKeyData.Value.ToDbufSeq())
+			if err != nil {
+				return fmt.Errorf("Encode identity key storage value failed: %w", err)
+			}
+			err = tx.Set(identityKeyStorageKey, identityKeyStorageValue, ctx)
+			if err != nil {
+				return fmt.Errorf("Set identity key failed: %w", err)
+			}
+		}
 	}
 	if identityWrite.IdentityRecovery.HasValue {
 		identityRecoveryStorageKey, err := basic.EncodeSequence(basic.Registry(Registry_identity_recovery).ToDbufSeq(), id)

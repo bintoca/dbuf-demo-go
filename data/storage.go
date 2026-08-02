@@ -17,6 +17,7 @@ type Storage interface {
 type Transaction interface {
 	Get(key []byte, ctx context.Context) ([]byte, error)
 	Set(key, value []byte, ctx context.Context) error
+	Delete(key []byte, ctx context.Context) error
 	Commit(ctx context.Context) error
 	Discard()
 }

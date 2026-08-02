@@ -35,7 +35,7 @@ func RoutePaths(rr *RequestResponse, receiveMessage ReceiveMessageFunc, ctx cont
 			switch pp.SubPath[0].GetValue() {
 			case Registry_identity:
 				if len(pp.SubPath) == 1 {
-					err := CreateIdentity(rr, ctx)
+					err := WriteIdentity(rr, ctx)
 					if err != nil {
 						rr.ResponseError = fmt.Errorf("Create identity failed: %w", err)
 					}
