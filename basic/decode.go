@@ -256,13 +256,13 @@ func (s *CheckCompleteState) CheckComplete(buf []byte) byte {
 				return CheckComplete_NestedLengthExceeded_InitialDecode
 			}
 			ini := s.ReadState.Initial
-			if len(s.Stack) > 0 && s.Stack[len(s.Stack)-1].Type == Parse_type_map && ini.MissingExtraLength == 0 && !ini.TypeHasSlice() {
+			if len(s.Stack) > 0 && s.Stack[len(s.Stack)-1].Type == Parse_type_map && ini.MissingExtraLength == 0 && (!ini.TypeHasSlice() || ini.Value == 0) {
 				s.MapCounts[len(s.MapCounts)-1]++
 			}
 			for i := len(s.Stack) - 1; i >= 0; i-- {
 				s.Stack[i].Value -= bytesAdvanced
 				if s.Stack[i].Value == 0 {
-					if ini.TypeHasSlice() {
+					if ini.TypeHasSlice() && ini.Value > 0 {
 						return CheckComplete_NestedLengthExceeded_TopOfStackComplete
 					}
 					if s.Stack[i].Type == Parse_type_map {
@@ -284,11 +284,26 @@ func (s *CheckCompleteState) CheckComplete(buf []byte) byte {
 				if len(s.Stack) > 0 && s.Stack[len(s.Stack)-1].Value < ini.Value {
 					return CheckComplete_NestedLengthExceeded_AppendToStack
 				}
-				if ini.Type == Parse_type_map {
-					s.MapCounts = append(s.MapCounts, 0)
+				if ini.TypeHasNesting() {
+					if ini.Type == Parse_type_map {
+						s.MapCounts = append(s.MapCounts, 0)
+					}
+					s.Stack = append(s.Stack, ini)
+					if ini.Value == 0 {
+						if ini.Type == Parse_type_map {
+							s.MapCounts = s.MapCounts[:len(s.MapCounts)-1]
+						}
+						s.Stack = s.Stack[:len(s.Stack)-1]
+						if len(s.Stack) == 0 && s.UseLength && s.Length == 0 {
+							return CheckComplete_Done
+						}
+					}
+				} else if ini.Value > 0 {
+					s.Stack = append(s.Stack, ini)
+					s.SliceMode = true
+				} else if len(s.Stack) == 0 && s.UseLength && s.Length == 0 {
+					return CheckComplete_Done
 				}
-				s.Stack = append(s.Stack, ini)
-				s.SliceMode = !ini.TypeHasNesting()
 			} else if len(s.Stack) == 0 && ((s.UseEndMarker && ini.IsEndMarker()) || (s.UseLength && s.Length == 0)) {
 				return CheckComplete_Done
 			}
