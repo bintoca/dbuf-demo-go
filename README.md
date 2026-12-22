@@ -1,6 +1,8 @@
 # dbuf-demo-go
 
-A proof of concept implementation of the [DBUF protocol](https://github.com/bintoca/dbuf).
+A proof of concept implementation of the [DBUF protocol](https://github.com/bintoca/dbuf/blob/main/specs/protocol.md).
+
+**Status:** experimental and not currently prioritized.
 
 ### Run the server
 ```
